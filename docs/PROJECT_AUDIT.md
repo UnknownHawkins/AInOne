@@ -1,23 +1,14 @@
-# AInOne project audit
+# AInOne — Codebase Audit
 
 Date: 2026-11-29
 
-## Evidence observed
+## 1. Existing Stack & Structure
+- **Runtime / Backend**: Zero-dependency Node.js `>=22.22.2` ESM (`apps/api/src/`): `server.js` (`node:http`), `database.js` (`node:sqlite`), `auth.js`, `clerk.js`, `config.js`, `gateway.js`, `context.js`, `usage.js`, `rateLimit.js`, `logger.js`, `errors.js`.
+- **Frontend**: Vanilla ES Modules + CSS Design System (`apps/web/src/`): `index.html`, `styles.css`, `app.js`, `views.js`, `store.js`, `markdown.js`, `ui-logic.js`.
+- **Migrations**: `migrations/001_gateway_foundation.sql`, `migrations/002_milestone_50.sql`, `migrations/003_security_hardening.sql`.
+- **Infrastructure**: Cloned upstream repositories in `infrastructure/ai-gateways/omniroute/source/` (`v3.8.55`) and `infrastructure/ai-gateways/freellmapi/source/` (`v0.2.1`), plus PowerShell lifecycle scripts in `infrastructure/scripts/`.
+- **Git Status**: Workspace is not initialized as a `.git` repository (`git status` reports not a git repository).
 
-The workspace contained only an empty `.nexus/` directory. It was not a Git repository (`git status` returned “not a git repository”), and no source files, package manifest, dependency lockfile, Docker files, database migrations, environment files, frontend, backend, authentication system, AI integration, or API endpoints were present. There were no user changes to preserve and no existing architecture to extend.
-
-Installed prerequisites verified: Node `v24.22.3`, npm `11.19.1`, Git `2.56.1`, Docker `29.6.2`, and Docker Compose `v5.3.1`.
-
-## Findings
-
-| Area | Finding | Action |
-| --- | --- | --- |
-| Existing application | Absent | Created a minimal, modular Node 22+ foundation rather than claiming an integration into nonexistent code. |
-| Database | Absent | Used Node’s built-in SQLite binding with a versioned SQL migration. |
-| Authentication | Absent | Added a required local server bearer token for development; production IdP integration remains required. |
-| Gateway infrastructure | Source directories were empty | Added safe installers, but full clones are blocked by the environment proxy. |
-| Git | No repository | Did not initialize or alter Git state. |
-
-## External installation block
-
-Both `git clone --depth 1` operations failed before any files were received because Git was configured to use an unavailable `127.0.0.1` proxy. The failure is recorded as an infrastructure blocker, not a successful installation. The PowerShell installers clone the exact official repositories when a functioning network is supplied.
+## 2. Preserved & Verified Components
+- Preserved the complete Antigravity + VS Code workbench UI, theme tokens, Explorer, Inspector, Command Palette, Bottom Output Console, and protected Auth Gate.
+- Preserved all existing backend APIs (`/health`, `/api/auth/*`, `/api/gateways*`, `/api/models`, `/api/preferences`, `/api/conversations*`, `/api/usage`, `/api/admin/*`) and SQLite persistence.

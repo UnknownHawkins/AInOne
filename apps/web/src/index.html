@@ -1,1 +1,287 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AInOne</title><link rel="stylesheet" href="/styles.css"></head><body><main><header><div><h1>AInOne</h1><p>Private AI gateway workspace</p></div><button id="refresh">Refresh models</button></header><section class="controls"><label>Gateway<select id="gateway"></select></label><label>Model<input id="model-search" placeholder="Search catalog"></label><label>Routing<select id="routing"><option value="manual">Manual model</option><option value="automatic">Automatic (gateway auto)</option></select></label><label>Selected model<select id="model"></select></label><span id="status" role="status">Loading…</span></section><section class="layout"><aside><button id="new-conversation">New conversation</button><nav id="conversations"></nav></aside><article><div id="model-info" class="panel">Select a model to view its gateway metadata.</div><div id="messages" aria-live="polite"></div><form id="composer"><textarea id="prompt" maxlength="100000" placeholder="Message AInOne" required></textarea><div><button id="cancel" type="button" disabled>Cancel</button><button id="send">Send</button></div></form></article></section></main><script type="module" src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AInOne IDE</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- PROTECTED WORKSPACE AUTH GATE (shown when unauthenticated) -->
+  <section id="auth-gate" class="auth-gate hidden" aria-label="Sign In to AInOne">
+    <div id="auth-gate-card" class="auth-gate-card"></div>
+  </section>
+
+  <div id="vscode-root" class="vscode-root hidden">
+    <!-- TOP IDE TITLE BAR -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <button id="sidebar-expand-btn" type="button" class="icon-btn" title="Toggle Primary Side Bar (Ctrl+B)" aria-label="Toggle sidebar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <div class="titlebar-brand">
+          <span class="brand-mark" aria-hidden="true">A</span>
+        </div>
+        <nav id="titlebar-menu" class="titlebar-menu" aria-label="Application Menu">
+          <button type="button" class="menu-item" data-menu="file">File</button>
+          <button type="button" class="menu-item" data-menu="edit">Edit</button>
+          <button type="button" class="menu-item" data-menu="selection">Selection</button>
+          <button type="button" class="menu-item" data-menu="view">View</button>
+          <button type="button" class="menu-item" data-menu="go">Go</button>
+          <button type="button" class="menu-item" data-menu="run">Run</button>
+          <button type="button" class="menu-item" data-menu="terminal">Terminal</button>
+          <button type="button" class="menu-item" data-menu="help">Help</button>
+        </nav>
+      </div>
+
+      <div class="titlebar-center">
+        <button id="command-palette-trigger" type="button" class="command-trigger" title="Command Palette (Ctrl+K) — Switch Model, View, or Conversation">
+          <span id="topbar-gw-dot" class="status-dot"></span>
+          <span class="titlebar-title">AInOne IDE</span>
+          <span class="titlebar-sep">·</span>
+          <span id="topbar-model-label" class="model-trigger-name">Initializing…</span>
+          <span id="topbar-gateway-pill" class="cmd-badge">omniroute</span>
+          <span class="kbd-mini">Ctrl+K</span>
+        </button>
+      </div>
+
+      <div class="titlebar-right">
+        <button id="model-picker-trigger" type="button" class="btn-secondary" style="height:24px;font-size:11.5px;padding:0 8px" title="Open Model Picker">Models ▾</button>
+        <button id="sync-models-btn" type="button" class="icon-btn" title="Sync Gateway Model Catalog" aria-label="Refresh models">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <button id="bottom-panel-toggle" type="button" class="icon-btn" title="Toggle Output / Terminal Panel (Ctrl+J)" aria-label="Toggle bottom panel">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+        </button>
+        <button id="right-panel-toggle" type="button" class="icon-btn active" title="Toggle AInOne Agent Panel" aria-label="Toggle right context panel">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </button>
+        <button id="theme-toggle-btn" type="button" class="icon-btn" title="Toggle Light/Dark Theme" aria-label="Toggle theme">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button id="topbar-auth-btn" type="button" class="btn-secondary" style="height:24px;font-size:11.5px;padding:0 8px" title="Clerk Account">Sign In</button>
+      </div>
+    </header>
+
+    <!-- MAIN IDE WORKBENCH -->
+    <div class="app-shell">
+      <div id="mobile-backdrop" class="mobile-backdrop" aria-hidden="true"></div>
+
+      <!-- FAR-LEFT ACTIVITY BAR -->
+      <nav class="activity-bar" aria-label="Activity Bar">
+        <div class="activity-top">
+          <button type="button" class="activity-btn nav-item active" data-nav="chat" title="Chat Explorer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </button>
+          <button type="button" class="activity-btn nav-item" data-nav="agents" title="AI Agents">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>
+          </button>
+          <button type="button" class="activity-btn nav-item" data-nav="models" title="Model Library">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          </button>
+          <button type="button" class="activity-btn nav-item" data-nav="usage" title="Usage &amp; Gateway Health">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </button>
+        </div>
+
+        <div class="activity-bottom">
+          <button id="user-profile-btn" type="button" class="activity-btn" title="Account &amp; Authentication">
+            <span id="user-avatar" class="avatar-sm">A</span>
+          </button>
+          <button id="open-settings-btn" type="button" class="activity-btn" title="Settings (Ctrl+,)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </nav>
+
+      <!-- PRIMARY SIDE BAR (EXPLORER) -->
+      <aside id="sidebar" class="sidebar" aria-label="Explorer Side Bar">
+        <div class="sidebar-top">
+          <span class="sidebar-heading">EXPLORER</span>
+          <div style="display:flex;align-items:center;gap:2px">
+            <button id="new-chat-btn" type="button" class="icon-btn" title="New Chat (Ctrl+N)" aria-label="New Chat">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button id="sidebar-collapse-btn" type="button" class="icon-btn" title="Hide Side Bar" aria-label="Collapse sidebar">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-actions">
+          <div class="sidebar-search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="sidebar-search-input" type="search" placeholder="Filter conversations…" aria-label="Search conversations">
+          </div>
+        </div>
+
+        <div class="sidebar-section-header">
+          <span>PROJECTS</span>
+          <button id="add-project-btn" type="button" class="icon-btn" style="width:20px;height:20px" title="New Project">+</button>
+        </div>
+        <div id="project-pills" class="project-pills"></div>
+
+        <div class="sidebar-section-header">
+          <span>CONVERSATIONS</span>
+        </div>
+        <div id="conversations-list" class="sidebar-scroll" role="navigation" aria-label="Recent conversations"></div>
+
+        <div class="sidebar-footer">
+          <div class="user-meta" style="flex:1;min-width:0">
+            <div id="user-display-name" class="user-name">Sign In</div>
+            <div id="user-auth-sub" class="user-sub">Authentication required</div>
+          </div>
+        </div>
+      </aside>
+      <div id="left-resizer" class="panel-resizer" title="Drag to resize sidebar"></div>
+
+      <!-- CENTRAL EDITOR WORKSPACE -->
+      <main class="workspace">
+        <!-- VIEW: CHAT -->
+        <section id="view-chat" class="view-pane">
+          <div id="error-banner" class="error-banner hidden" role="alert">
+            <span id="error-banner-text"></span>
+            <button id="error-dismiss-btn" type="button" class="msg-action-btn">Dismiss</button>
+          </div>
+
+          <div id="chat-scroll" class="scroll-pane">
+            <div id="empty-state" class="empty-state">
+              <div class="hero-orb" aria-hidden="true">
+                <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+                  <path d="M24 7C20.2 7 16.7 13.5 11.5 29.8C10.2 33.8 8.7 37.8 7.5 40C10.8 40 13.6 38.4 15.8 34.4C18.2 30.1 20.8 27.6 24 27.6C27.2 27.6 29.8 30.1 32.2 34.4C34.4 38.4 37.2 40 40.5 40C39.3 37.8 37.8 33.8 36.5 29.8C31.3 13.5 27.8 7 24 7Z" fill="var(--text-bright)"/>
+                </svg>
+              </div>
+              <h1>AInOne IDE</h1>
+              <div class="hero-shortcuts">
+                <span class="shortcut-row">
+                  <span class="shortcut-label">Code with Agent</span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>L</kbd></span>
+                </span>
+                <span class="shortcut-row">
+                  <span class="shortcut-label">Command Palette</span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>K</kbd></span>
+                </span>
+              </div>
+              <div class="quick-grid" id="quick-actions-grid"></div>
+            </div>
+
+            <div id="messages-list" class="messages-container hidden" aria-live="polite"></div>
+          </div>
+
+          <div class="composer-dock">
+            <form id="composer-form" class="composer-box">
+              <div id="attachment-strip" class="attachment-strip hidden"></div>
+              <textarea id="prompt-input" class="composer-textarea" rows="1" maxlength="100000" placeholder="Ask anything, @ to mention, / for actions… (Enter to send, Shift+Enter for newline)"></textarea>
+              <div class="composer-toolbar">
+                <div class="composer-tools-left">
+                  <input id="file-attach-input" type="file" multiple class="hidden" accept=".txt,.md,.js,.ts,.tsx,.jsx,.py,.json,.css,.html,.sql,.sh,.ps1,.yml,.yaml,image/*">
+                  <button id="attach-btn" type="button" class="icon-btn" title="Attach file or image (drag & drop supported)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  </button>
+                  <select id="composer-agent-select" class="chip-select" title="Active Agent Persona">
+                    <option value="assistant">Assistant</option>
+                    <option value="coder">Senior Coder</option>
+                    <option value="debugger">Debugger</option>
+                    <option value="reviewer">Code Reviewer</option>
+                    <option value="architect">System Architect</option>
+                  </select>
+                  <select id="composer-routing-select" class="chip-select" title="Routing Mode & Profile">
+                    <option value="automatic:balanced">Auto · Balanced</option>
+                    <option value="automatic:fast">Auto · Fast</option>
+                    <option value="automatic:intelligence">Auto · Intelligence</option>
+                    <option value="automatic:reliability">Auto · Reliability</option>
+                    <option value="automatic:coding">Auto · Coding</option>
+                    <option value="manual">Manual Model</option>
+                  </select>
+                  <button id="composer-model-btn" type="button" class="chip-select" title="Choose Model">Models ▾</button>
+                </div>
+                <div class="composer-tools-right">
+                  <button id="stop-btn" type="button" class="btn-secondary hidden">Stop (Esc)</button>
+                  <button id="send-btn" type="submit" class="composer-send-circle" title="Send message (Enter)" aria-label="Send message">→</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW: AI AGENTS -->
+        <section id="view-agents" class="view-pane hidden">
+          <div id="agents-scroll" class="scroll-pane"></div>
+        </section>
+
+        <!-- VIEW: MODEL LIBRARY -->
+        <section id="view-models" class="view-pane hidden">
+          <div id="models-scroll" class="scroll-pane"></div>
+        </section>
+
+        <!-- VIEW: USAGE & HEALTH -->
+        <section id="view-usage" class="view-pane hidden">
+          <div id="usage-scroll" class="scroll-pane"></div>
+        </section>
+
+        <!-- VS CODE BOTTOM OUTPUT PANEL -->
+        <section id="bottom-panel" class="bottom-panel hidden" aria-label="Output Console">
+          <div class="bottom-panel-header">
+            <div class="bottom-panel-tabs">
+              <span class="bottom-tab">Problems</span>
+              <span class="bottom-tab active">Output · AInOne</span>
+              <span class="bottom-tab">Debug Console</span>
+              <span class="bottom-tab">Terminal</span>
+              <span class="bottom-tab">Ports</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button id="clear-console-btn" type="button" class="icon-btn" title="Clear Output">⌫</button>
+              <button id="close-bottom-panel-btn" type="button" class="icon-btn" title="Close Panel">✕</button>
+            </div>
+          </div>
+          <pre id="bottom-console-output" class="bottom-console-output"></pre>
+        </section>
+      </main>
+
+      <!-- SECONDARY SIDE BAR (RIGHT AGENT & CONTEXT PANEL) -->
+      <div id="right-resizer" class="panel-resizer" title="Drag to resize inspector"></div>
+      <aside id="right-panel" class="right-panel" aria-label="AInOne Agent Panel">
+        <div class="sidebar-top" style="padding:8px 12px;border-bottom:1px solid var(--border)">
+          <span class="sidebar-heading">AINONE AGENT</span>
+        </div>
+        <div id="right-panel-content" class="right-panel-inner"></div>
+      </aside>
+    </div>
+
+    <!-- BOTTOM IDE STATUS BAR -->
+    <footer class="statusbar" aria-label="Status Bar">
+      <div class="statusbar-left">
+        <span class="sb-item sb-accent">⚡ AInOne</span>
+        <span class="sb-item">main*</span>
+        <span id="sb-gateway" class="sb-item">omniroute</span>
+        <span id="sb-model" class="sb-item">auto</span>
+      </div>
+      <div class="statusbar-right">
+        <span id="sb-tokens" class="sb-item">0 tok</span>
+        <span id="sb-state" class="sb-item">Ready</span>
+        <span class="sb-item">AInOne IDE</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- COMMAND PALETTE MODAL -->
+  <div id="command-palette-modal" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-label="Command Palette"></div>
+
+  <!-- MODEL PICKER MODAL / POPOVER -->
+  <div id="model-picker-modal" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-label="Model Selector"></div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-label="Settings"></div>
+
+  <!-- AUTH MODAL -->
+  <div id="auth-modal" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-label="Authentication"></div>
+
+  <!-- CONVERSATION CONTEXT MENU -->
+  <div id="conv-context-menu" class="conv-context-menu hidden" role="menu"></div>
+
+  <!-- MENUBAR DROPDOWN -->
+  <div id="menubar-dropdown" class="menubar-dropdown hidden" role="menu"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

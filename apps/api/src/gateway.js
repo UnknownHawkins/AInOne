@@ -1,14 +1,11 @@
 import { normalizeUsage } from './usage.js';
+import { AppError } from './errors.js';
 
 export const ROUTING_PROFILES = ['balanced', 'fast', 'intelligence', 'reliability', 'coding'];
 
-export class GatewayError extends Error {
+export class GatewayError extends AppError {
   constructor(code, message, { status = 502, retryable = false, retryAfterSec = null, detail } = {}) {
-    super(message);
-    this.code = code;
-    this.status = status;
-    this.retryable = retryable;
-    this.retryAfterSec = retryAfterSec;
+    super(code, message, { status, retryable, retryAfterSec, details: detail });
     this.detail = detail;
   }
 }

@@ -1,26 +1,7 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-
-export function hashPassword(password) {
-  const salt = randomBytes(16).toString('hex');
-  const derived = scryptSync(password, salt, 64).toString('hex');
-  return `scrypt:${salt}:${derived}`;
-}
-
-export function verifyPassword(password, storedHash) {
-  if (typeof storedHash !== 'string' || !storedHash.startsWith('scrypt:')) return false;
-  const [, salt, hex] = storedHash.split(':');
-  if (!salt || !hex) return false;
-  const expected = Buffer.from(hex, 'hex');
-  const actual = scryptSync(password, salt, 64);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 export function hashToken(token) {
   return createHash('sha256').update(String(token)).digest('hex');
-}
-
-export function createSessionToken() {
-  return `ainone_${randomBytes(24).toString('hex')}`;
 }
 
 export function safeTokenEquals(a, b) {
@@ -28,4 +9,17 @@ export function safeTokenEquals(a, b) {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
+export function parseCookies(cookieHeader) {
+  const out = {};
+  if (typeof cookieHeader !== 'string' || !cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) out[key] = decodeURIComponent(val);
+  }
+  return out;
 }

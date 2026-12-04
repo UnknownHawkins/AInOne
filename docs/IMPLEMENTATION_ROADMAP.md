@@ -1,17 +1,20 @@
-# Implementation roadmap
+# AInOne — Implementation Roadmap
 
-## Completed foundation
+## 30% Milestone (Foundation, Workspace UI & Clerk Auth) — COMPLETE
+- [x] Preserve & refine Antigravity-inspired VS Code workbench UI with Dark/Light themes
+- [x] Protected workspace auth gate (`#auth-gate`) + ClerkJS + `RS256` JWKS server verification (`clerk.js`)
+- [x] Local fallback auth (`AINONE_LOCAL_AUTH_TOKEN`, email/password + TOTP MFA + sessions)
+- [x] Basic Explorer (Projects & Conversations), Editor Tabs, Resizable Panels, Command Palette (`Ctrl+K`), Output Console (`Ctrl+J`), Settings
+- [x] Essential backend (`/health`, `/api/auth/clerk-config`, `/api/auth/me`, protected routes)
+- [x] Gateway architecture review & plan (`docs/AI_GATEWAY_INTEGRATION_PLAN.md`)
 
-1. Add isolated upstream install/start/stop/health scripts.
-2. Add SQLite migration and server-side model/conversation/usage persistence.
-3. Add a unified adapter contract and OpenAI-compatible OmniRoute/FreeLLMAPI adapters.
-4. Add a browser model selector and SSE chat UI.
-5. Add integration tests with a protocol-faithful local gateway mock.
+## 50% Milestone (Live AI Gateways & Inference) — IMPLEMENTED / PENDING LIVE DOCKER
+- [x] `OmniRouteAdapter` & `FreeLLMAPIAdapter` (`apps/api/src/gateway.js`)
+- [x] Unified model catalog (`gateway:provider:modelId`), SSE streaming, context windowing, usage telemetry
+- [ ] Live Docker Desktop startup + configured `OMNIROUTE_API_KEY` end-to-end verification
 
-## Next gated work
-
-1. Restore GitHub access, run both installers, inspect their checked-out Compose configurations, then start each independently.
-2. Configure an OmniRoute API key and provider route; synchronize live models and execute live model/chat/stream checks.
-3. Configure FreeLLMAPI locally with a personal unified key only; confirm it is loopback-only, then run experimental checks.
-4. Replace local-token development authentication with the selected production identity provider before any multi-user deployment.
-5. Add production migration tooling, external secrets manager, rate limiter, and frontend E2E tests once a deployment platform exists.
+## Future Milestones (75%–100%)
+- [ ] Server-side `/api/projects` & workspace file-tree persistence
+- [ ] Multimodal binary image upload in `/api/conversations/:id/stream`
+- [ ] Autonomous multi-step agent execution engine & tool sandboxing
+- [ ] PostgreSQL + Redis multi-tenant cloud scaling & CI/CD

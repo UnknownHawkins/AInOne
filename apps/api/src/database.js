@@ -75,8 +75,11 @@ export class AInOneDatabase {
     }
   }
 
-  ensureUser(id, { email = null, displayName = null } = {}) {
-    this.db.prepare('INSERT OR IGNORE INTO users(id, email, display_name) VALUES(?,?,?)').run(id, email, displayName);
+  ensureUser(id, { email = null, displayName = null, role = 'member' } = {}) {
+    this.db.prepare('INSERT OR IGNORE INTO users(id, email, display_name, role) VALUES(?,?,?,?)').run(id, email, displayName, role);
+    if (role === 'admin') {
+      this.db.prepare('UPDATE users SET role=? WHERE id=? AND role!=?').run('admin', id, 'admin');
+    }
   }
 
   createUser({ id = randomUUID(), email, displayName = null, passwordHash, role = 'member' }) {
@@ -86,36 +89,30 @@ export class AInOneDatabase {
     return this.findUserById(id);
   }
 
-  findUserByEmail(email) {
-    if (!email) return null;
-    return this.db.prepare(
-      'SELECT id, email, display_name, password_hash, role, created_at FROM users WHERE email=?'
-    ).get(email.toLowerCase()) ?? null;
-  }
-
   findUserById(id) {
     return this.db.prepare(
       'SELECT id, email, display_name, role, created_at FROM users WHERE id=?'
     ).get(id) ?? null;
   }
 
-  createSession({ tokenHash, userId, label = 'web', expiresAt }) {
+  appendAuditLog({ actorUserId = null, action, resourceType = null, resourceId = null, outcome = 'success', ipAddress = null, detail = null }) {
     this.db.prepare(
-      'INSERT INTO user_sessions(token_hash, user_id, label, expires_at) VALUES(?,?,?,?)'
-    ).run(tokenHash, userId, label, expiresAt);
+      `INSERT INTO audit_logs(id, actor_user_id, action, resource_type, resource_id, outcome, ip_address, detail)
+       VALUES(?,?,?,?,?,?,?,?)`
+    ).run(randomUUID(), actorUserId, action, resourceType, resourceId, outcome, ipAddress, detail?.slice(0, 1000) ?? null);
   }
 
-  findSessionByTokenHash(tokenHash) {
+  listAuditLogs(limit = 100) {
     return this.db.prepare(
-      `SELECT s.token_hash, s.user_id, s.label, s.expires_at, u.email, u.display_name, u.role
-       FROM user_sessions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ?`
-    ).get(tokenHash) ?? null;
+      `SELECT id, actor_user_id, action, resource_type, resource_id, outcome, ip_address, detail, created_at
+       FROM audit_logs ORDER BY created_at DESC, rowid DESC LIMIT ?`
+    ).all(limit);
   }
 
-  deleteSessionByTokenHash(tokenHash) {
-    this.db.prepare('DELETE FROM user_sessions WHERE token_hash = ?').run(tokenHash);
+  listUsersSafe() {
+    return this.db.prepare(
+      'SELECT id, email, display_name, role, mfa_enabled, created_at, updated_at FROM users ORDER BY created_at DESC'
+    ).all();
   }
 
   upsertGateway(gateway) {

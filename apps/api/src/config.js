@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
+import { decodeClerkFrontendApi } from './clerk.js';
 
 function bool(value, fallback) {
   if (value === undefined || value === '') return fallback;
@@ -97,12 +99,33 @@ export function loadConfig(env = process.env, { loadEnvFile = false } = {}) {
     throw new Error('FREELLMAPI_BASE_URL must target localhost/loopback because FreeLLMAPI is single-user local experimental infrastructure');
   }
 
+  const corsAllowedOrigins = String(env.AINONE_CORS_ORIGINS ?? '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  const jwtSecret = env.AINONE_JWT_SECRET && env.AINONE_JWT_SECRET.length >= 16
+    ? env.AINONE_JWT_SECRET
+    : createHash('sha256').update(`ainone-jwt:${localToken}`).digest('hex');
+
+  const clerkPublishableKey = (env.CLERK_PUBLISHABLE_KEY ?? env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '').trim();
+  const clerkSecretKey = (env.CLERK_SECRET_KEY ?? '').trim();
+  const clerkFrontendApi = decodeClerkFrontendApi(clerkPublishableKey);
+
   return {
     port,
     dataDir: resolve(env.AINONE_DATA_DIR ?? './data'),
     localAuthToken: localToken,
+    jwtSecret,
+    corsAllowedOrigins,
+    cookieSecure: bool(env.AINONE_COOKIE_SECURE, false),
     devUserId: env.AINONE_DEV_USER_ID ?? 'local-developer',
     allowRegistration: bool(env.AINONE_ALLOW_REGISTRATION, true),
+    clerk: {
+      enabled: Boolean(clerkPublishableKey && clerkFrontendApi),
+      publishableKey: clerkPublishableKey,
+      secretKey: clerkSecretKey,
+      frontendApi: clerkFrontendApi
+    },
     timeoutMs,
     maxRequestBytes,
     maxRetries,
@@ -131,6 +154,8 @@ export function loadConfig(env = process.env, { loadEnvFile = false } = {}) {
 export function secretValues(config) {
   return [
     config.localAuthToken,
+    config.jwtSecret,
+    config.clerk?.secretKey,
     config.gateways?.omniroute?.apiKey,
     config.gateways?.freellmapi?.apiKey
   ].filter(Boolean);
