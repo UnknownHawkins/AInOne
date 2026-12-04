@@ -1,162 +1,216 @@
 <div align="center">
 
+<br />
+
 # ⚡ AInOne
 
-**Local-First Unified AI Gateway, Multi-Model Router & Zero-Build Web IDE**
+### *Local-First Unified AI Gateway, Multi-Model Router & Zero-Build Web IDE*
 
-[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.22.2-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
-[![Auth](https://img.shields.io/badge/Auth-Clerk%20RS256%20%2B%20Local%20Token-6C47FF?style=for-the-badge)](docs/Security.md)
-[![Tests](https://img.shields.io/badge/Tests-31%2F31%20Passing-2EA44F?style=for-the-badge)](apps/api/test/)
-[![Docker](https://img.shields.io/badge/Docker-Alpine%20Non--Root-2496ED?style=for-the-badge&logo=docker&logoColor=white)](Dockerfile)
+<p align="center">
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22.22.2-16A34A?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js >=22.22.2" /></a>
+  <a href="https://nodejs.org/api/sqlite.html"><img src="https://img.shields.io/badge/Database-node%3Asqlite-0F172A?style=flat-square&logo=sqlite&logoColor=38BDF8" alt="SQLite" /></a>
+  <a href="docs/Security.md"><img src="https://img.shields.io/badge/Auth-Clerk%20RS256%20%2B%20Local%20Token-6366F1?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="Auth" /></a>
+  <a href="apps/api/test/"><img src="https://img.shields.io/badge/Test%20Suite-31%2F31%20Passing-22C55E?style=flat-square&logo=checkmarx&logoColor=white" alt="31/31 Passing" /></a>
+  <a href="Dockerfile"><img src="https://img.shields.io/badge/Container-Alpine%20Non--Root-0EA5E9?style=flat-square&logo=docker&logoColor=white" alt="Docker" /></a>
+  <img src="https://img.shields.io/badge/Frontend-Zero--Build%20ESM-F59E0B?style=flat-square&logo=javascript&logoColor=white" alt="Zero-Build ESM" />
+</p>
 
-*One normalized API, one local SQLite brain, and one sleek Vanilla JS IDE — routing seamlessly across **OmniRoute** and **FreeLLMAPI** with real-time SSE streaming, token-budget context control, and defense-in-depth security.*
+<p align="center">
+  <a href="#-architecture--data-flow">Architecture</a> •
+  <a href="#-core-capabilities">Capabilities</a> •
+  <a href="#-routing--fallback-matrix">Routing Matrix</a> •
+  <a href="#-security--reliability-guarantees">Security</a> •
+  <a href="#-api-reference">API</a> •
+  <a href="#-quick-start">Quick Start</a>
+</p>
 
 </div>
 
 ---
 
-## 📑 Table of Contents
-
-- [Why AInOne?](#-why-ainone)
-- [System Architecture & Workflow](#-system-architecture--workflow)
-- [Core Engineering Pillars](#-core-engineering-pillars)
-- [Routing Strategy Matrix](#-routing-strategy-matrix)
-- [Repository Topology](#-repository-topology)
-- [Database & Migrations](#-database--migrations)
-- [API Reference](#-api-reference)
-- [Environment Configuration](#-environment-configuration)
-- [Quick Start & Deployment](#-quick-start--deployment)
-- [Verification & Test Suite](#-verification--test-suite)
-- [Documentation Index](#-documentation-index)
+> [!IMPORTANT]
+> **Security-First Control Plane:** Upstream gateway API keys (`OMNIROUTE_API_KEY`, `FREELLMAPI_API_KEY`) **never** reach the browser. All inference traffic flows through AInOne's hardened Node.js HTTP boundary with Clerk RS256 JWKS verification, timing-safe local token auth, sliding-window rate limiting, and automatic log secret redaction.
 
 ---
 
-## 🎯 Why AInOne?
+## 🎯 Executive Overview
 
-Modern AI development fragments across multiple LLM providers, incompatible routing strategies, inconsistent token usage reporting, and exposed browser API keys. **AInOne** unifies these behind a **local-first control plane**:
+Modern AI engineering suffers from fragmented provider SDKs, inconsistent token accounting, exposed client-side secrets, and fragile streaming implementations. **AInOne** solves this with a **zero-framework, local-first AI control plane** built directly on **Node.js `>=22.22.2`** native primitives:
 
-- **Zero-Framework Bloat:** Built directly on Node.js `>=22.22.2` native primitives (`node:http`, `node:sqlite`, `node:crypto`, `node:test`) and a zero-build ES Module Vanilla JS frontend.
-- **Keys Never Touch the Browser:** All gateway credentials stay server-side with automatic log secret redaction.
-- **Deterministic & Observable:** Every prompt, model sync, gateway health check, usage event, and admin action is persisted locally in `data/ainone.sqlite`.
+- **Single Normalized API:** Unifies **OmniRoute** (primary production gateway) and **FreeLLMAPI** (local-only experimental gateway) behind a consistent OpenAI-compatible contract.
+- **Deterministic Local Persistence:** Powered by built-in `node:sqlite` (`DatabaseSync`) with ordered SQL migrations for users, conversations, messages, model catalogs, health telemetry, audit logs, and token usage.
+- **Zero-Build Web IDE:** A fast, dependency-free Vanilla HTML/CSS/ESM frontend with real-time SSE streaming, Markdown/code rendering, and multi-view workspace navigation.
 
 ---
 
-## 🏗 System Architecture & Workflow
+## 🏗 Architecture & Data Flow
 
-### High-Level Component Topology
+### System Topology
 
 ```mermaid
-flowchart LR
-    UI["🌐 Web IDE (apps/web/src)<br/>Vanilla JS + SSE ReadableStream"] -->|HTTPS / Fetch + Bearer JWT| API["🛡️ HTTP Server (server.js)<br/>CSP · CORS · RateLimiter"]
-    API --> AUTH["🔐 Auth & RBAC<br/>clerk.js (RS256 JWKS) · auth.js"]
-    API --> CTX["🧠 Context Engine (context.js)<br/>Token Budget · Tool Degradation"]
-    API --> DB[("🗄️ SQLite (database.js)<br/>node:sqlite · 3 Migrations")]
-    CTX --> GW["🔀 GatewayManager (gateway.js)<br/>Retries · Fallback Guard"]
-    GW -->|Primary| OMNI["⚡ OmniRoute<br/>localhost:20128/v1"]
-    GW -->|Experimental Loopback| FREE["🧪 FreeLLMAPI<br/>localhost:3001/v1"]
-    GW --> USAGE["📊 Usage Normalizer (usage.js)<br/>Provider + Estimated Tokens"]
-    USAGE --> DB
+flowchart TB
+    subgraph Client["🌐 Browser Workspace (apps/web/src)"]
+        UI["index.html · views.js · styles.css"]
+        Stream["app.js · ui-logic.js (SSE ReadableStream)"]
+        Store["store.js · markdown.js"]
+    end
+
+    subgraph ControlPlane["🛡️ AInOne Node.js Control Plane (apps/api/src)"]
+        Server["server.js<br/>CSP · CORS · Routing · SSE Host"]
+        Sec["auth.js · clerk.js · rateLimit.js<br/>RS256 JWKS · Timing-Safe Token · 429 Limiter"]
+        Ctx["context.js<br/>Token-Budget Window · Tool Degradation"]
+        GW["gateway.js (GatewayManager)<br/>Retries · Pre-Stream Fallback Guard"]
+        Usage["usage.js · logger.js<br/>Token Normalizer · Secret Redactor"]
+        DB[("database.js<br/>node:sqlite · data/ainone.sqlite")]
+    end
+
+    subgraph Gateways["⚡ Upstream AI Gateways"]
+        Omni["OmniRoute (Primary)<br/>http://localhost:20128/v1"]
+        Free["FreeLLMAPI (Loopback Experimental)<br/>http://localhost:3001/v1"]
+    end
+
+    Client -->|Fetch + Bearer JWT / Local Token| Server
+    Server --> Sec
+    Sec --> DB
+    Server --> Ctx
+    Ctx --> GW
+    GW -->|auto/* or provider/model| Omni
+    GW -->|auto:* or model| Free
+    GW --> Usage
+    Usage --> DB
+    Server -->|Chunk-Safe SSE Stream| Stream
 ```
 
-### End-to-End Streaming Request Lifecycle
+### Real-Time Streaming Lifecycle
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor User
-    participant Web as Web IDE (app.js / ui-logic.js)
-    participant Server as Node API (server.js)
-    participant Auth as Auth & RateLimit
+    participant IDE as Web IDE (app.js)
+    participant API as HTTP Server (server.js)
+    participant Guard as RateLimit & Auth
     participant DB as SQLite (database.js)
-    participant GW as GatewayManager (gateway.js)
-    participant Upstream as OmniRoute / FreeLLMAPI
+    participant Router as GatewayManager
+    participant LLM as OmniRoute / FreeLLMAPI
 
-    User->>Web: Submit prompt (manual model or auto profile)
-    Web->>Server: POST /api/conversations/:id/stream (clientRequestId)
-    Server->>Auth: Check RateLimiter + Verify Clerk JWT / Local Token
-    Auth-->>Server: Authenticated userId + role
-    Server->>DB: Idempotency check & persist user message
-    Server->>DB: Fetch conversation history
-    Server->>Server: Build bounded context (context.js) within token budget
-    Server->>GW: Resolve target (manual or auto/* / auto:*)
-    GW->>Upstream: OpenAI-compatible streaming request (bounded retries)
-    loop Chunk-safe SSE Stream
-        Upstream-->>GW: Delta token chunks
-        GW-->>Server: Normalized SSE events
-        Server-->>Web: Stream tokens (supports AbortController cancel)
+    User->>IDE: Send prompt (manual model or auto profile)
+    IDE->>API: POST /api/conversations/:id/stream + clientRequestId
+    API->>Guard: Enforce RateLimiter & Verify Clerk JWT / Local Token
+    Guard-->>API: Verified userId + role (admin | member)
+    API->>DB: Idempotency check & persist user message
+    API->>Ctx: buildConversationContext() within token budget
+    Router->>LLM: OpenAI-compatible stream request (bounded retries)
+    loop Chunk-Safe SSE (LF & CRLF)
+        LLM-->>Router: Token delta chunks
+        Router-->>IDE: Streamed SSE events (AbortController cancellable)
     end
-    Upstream-->>GW: Completion + provider usage (or omitted)
-    GW->>Server: normalizeUsage() -> provider or estimated tokens
-    Server->>DB: Persist assistant message + usage_events row
+    LLM-->>Router: Final chunk + provider usage (optional)
+    API->>API: normalizeUsage() -> provider or estimated tokens
+    API->>DB: Persist assistant message + usage_events telemetry
 ```
 
 ---
 
-## 🚀 Core Engineering Pillars
+## ⚡ Core Capabilities
 
-### 1. Unified Gateway Abstraction & Pre-Stream Fallback Guard (`apps/api/src/gateway.js`)
-- **Normalized Adapters:** `OmniRouteAdapter` (primary) and `FreeLLMAPIAdapter` (local-only experimental) share a common `BaseGatewayAdapter` contract for health checks, model catalog syncing, and chat completions.
-- **Safety Guarantees:** Bounded retries (`AI_MAX_RETRIES`), request timeouts (`AI_REQUEST_TIMEOUT_MS`), and a strict fallback guard (`GatewayManager.fallbackCandidate`) that **never** automatically falls back to experimental `freellmapi`.
-- **Availability Awareness:** Automatically marks `needsKey` and exhausted models as unavailable during catalog sync.
-
-### 2. Token-Budget Context Engine (`apps/api/src/context.js`)
-- Preserves system instructions and deduplicates consecutive user turns.
-- Walks conversation history backwards from newest to oldest to stay within both message-count and token budgets.
-- Drops orphan tool turns after truncation and gracefully degrades tool messages when the target model lacks tool support.
-
-### 3. Defense-in-Depth Security (`auth.js`, `clerk.js`, `rateLimit.js`, `logger.js`, `config.js`)
-- **Dual Auth Modes:**
-  - **Clerk RS256 JWT Verification:** Decodes Frontend API from `pk_*` keys and verifies RS256 signatures against JWKS using native `node:crypto` (no external JWT bloat).
-  - **Local Developer Token:** Timing-safe (`timingSafeEqual`) Bearer authentication via `AINONE_LOCAL_AUTH_TOKEN` for offline/local development.
-- **RBAC & Audit Trail:** Admin endpoints (`/api/admin/users`, `/api/admin/audit-logs`) enforce `admin` role checks and record denied/sensitive actions in `audit_logs`.
-- **Hardened HTTP Layer:** Clerk-compatible Content Security Policy (`CSP`), `Referrer-Policy`, strict CORS origin checks, sliding-window `RateLimiter` (`429` + `Retry-After`), loopback enforcement for `FREELLMAPI_BASE_URL`, and automatic secret redaction in structured logs.
-
-### 4. Zero-Build Web IDE (`apps/web/src/`)
-- Multi-view workspace: **Chat**, **Models Library**, **Agents** (preset system prompts), **Usage Analytics**, **Command Palette**, and **Settings Modal**.
-- Chunk-safe CRLF/LF SSE parser (`createSseParser`), XSS-safe Markdown + fenced code block renderer (`markdown.js`), date-grouped conversation sidebar, and local theme/favorite model persistence (`store.js`).
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔀 Unified Gateway & Routing</h3>
+      <ul>
+        <li><b>Adapter Pattern</b> (<code>gateway.js</code>): Shared <code>BaseGatewayAdapter</code> contract for <code>OmniRouteAdapter</code> and <code>FreeLLMAPIAdapter</code>.</li>
+        <li><b>Smart Availability</b>: Automatically flags <code>needsKey</code> and exhausted models as unavailable during <code>/api/gateways/sync</code>.</li>
+        <li><b>Pre-Stream Fallback Guard</b>: Never silently falls back to experimental <code>freellmapi</code>.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🧠 Token-Budget Context Engine</h3>
+      <ul>
+        <li><b>Reverse Windowing</b> (<code>context.js</code>): Selects newest-to-oldest messages within strict message-count and token limits.</li>
+        <li><b>Turn Hygiene</b>: Preserves system instructions, deduplicates consecutive user turns, and drops orphan tool turns.</li>
+        <li><b>Tool Degradation</b>: Gracefully converts tool messages when routing to models without tool support.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔐 Defense-in-Depth Security</h3>
+      <ul>
+        <li><b>Clerk RS256 JWKS</b> (<code>clerk.js</code>): Native <code>node:crypto</code> JWT signature &amp; issuer verification.</li>
+        <li><b>RBAC &amp; Audit Logs</b>: Protects <code>/api/admin/*</code> routes from non-admin members and logs security events.</li>
+        <li><b>Hardened Headers</b>: Clerk-compatible CSP, strict CORS origin checks, and <code>Retry-After</code> on 429s.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>💻 Zero-Build Web IDE</h3>
+      <ul>
+        <li><b>Multi-View Workspace</b> (<code>views.js</code>): Chat, Models Library, Agent Presets, Usage Analytics, Command Palette &amp; Settings.</li>
+        <li><b>Chunk-Safe SSE Parser</b> (<code>ui-logic.js</code>): Handles split TCP chunks and CRLF/LF event boundaries.</li>
+        <li><b>Safe Rendering</b> (<code>markdown.js</code>): HTML-escaped Markdown with fenced code block highlighting.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 🔀 Routing Strategy Matrix
+## 🧭 Routing & Fallback Matrix
 
-| Mode / Profile | OmniRoute Target | FreeLLMAPI Target | Behavior |
+| Strategy | OmniRoute Target | FreeLLMAPI Target | Optimization Goal |
 | :--- | :--- | :--- | :--- |
-| **Manual** | `<provider>/<model_id>` | `<model_id>` | Routes directly to user-selected model |
-| **Balanced** *(auto)* | `auto/balanced` | `auto:balanced` | Balanced cost, speed & quality |
-| **Fast** *(auto)* | `auto/fast` | `auto:fast` | Low-latency responses |
-| **Intelligence** *(auto)* | `auto/intelligence` | `auto:intelligence` | Highest reasoning capability |
-| **Reliability** *(auto)* | `auto/reliability` | `auto:reliability` | High-availability routing |
-| **Coding** *(auto)* | `auto/coding` | `auto:coding` | Optimized for code generation & debugging |
+| **`manual`** | `<provider>/<model_id>` | `<model_id>` | Pin execution to an exact model |
+| **`balanced`** *(auto)* | `auto/balanced` | `auto:balanced` | Optimal quality-to-latency ratio |
+| **`fast`** *(auto)* | `auto/fast` | `auto:fast` | Minimum time-to-first-token |
+| **`intelligence`** *(auto)* | `auto/intelligence` | `auto:intelligence` | Deepest reasoning & complex synthesis |
+| **`reliability`** *(auto)* | `auto/reliability` | `auto:reliability` | Maximum uptime & fallback resilience |
+| **`coding`** *(auto)* | `auto/coding` | `auto:coding` | Code generation, refactoring & debugging |
+
+---
+
+## 🛡️ Security & Reliability Guarantees
+
+| Vector / Failure Mode | Defense Mechanism | Implementation |
+| :--- | :--- | :--- |
+| **Token Forgery / Timing Attacks** | RS256 JWKS signature check + `crypto.timingSafeEqual` | [`clerk.js`](apps/api/src/clerk.js), [`auth.js`](apps/api/src/auth.js) |
+| **Privilege Escalation** | Role-Based Access Control (`admin` vs `member`) + `audit_logs` | [`server.js`](apps/api/src/server.js), [`database.js`](apps/api/src/database.js) |
+| **Brute Force / Abuse** | Sliding-window per-key rate limiter (`429` + `Retry-After`) | [`rateLimit.js`](apps/api/src/rateLimit.js) |
+| **Secret Leakage in Logs** | Automatic pattern redaction of tokens/keys in JSON logs | [`logger.js`](apps/api/src/logger.js) |
+| **Public Exposure of Experimental GW** | Loopback-only URL validation (`localhost`, `127.0.0.1`, `::1`) | [`config.js`](apps/api/src/config.js) |
+| **Duplicate Prompt Submission** | `clientRequestId` idempotency guard per conversation | [`database.js`](apps/api/src/database.js), [`server.js`](apps/api/src/server.js) |
+| **SQL Injection** | Parameterized prepared statements (`DatabaseSync`) | [`database.js`](apps/api/src/database.js) |
 
 ---
 
 ## 📁 Repository Topology
+
+<details>
+<summary><b>Click to expand full project directory tree</b></summary>
 
 ```text
 AInOne/
 ├── apps/
 │   ├── api/
 │   │   ├── src/
-│   │   │   ├── auth.js          # Local token verification, hashing & cookie parsing
+│   │   │   ├── auth.js          # Timing-safe local token auth, hashing & cookie helpers
 │   │   │   ├── clerk.js         # Clerk Frontend API decoder & RS256 JWKS verifier
-│   │   │   ├── config.js        # .env parser, strict validation & loopback guard
-│   │   │   ├── context.js       # Token-budget context builder & tool degradation
-│   │   │   ├── database.js      # node:sqlite engine, migrations & typed queries
-│   │   │   ├── errors.js        # AppError / GatewayError normalized error hierarchy
+│   │   │   ├── config.js        # .env loader, strict validation & loopback guard
+│   │   │   ├── context.js       # Token-budget conversation context builder
+│   │   │   ├── database.js      # node:sqlite engine, migrations & query layer
+│   │   │   ├── errors.js        # AppError / GatewayError normalized error classes
 │   │   │   ├── gateway.js       # GatewayManager, OmniRouteAdapter, FreeLLMAPIAdapter
 │   │   │   ├── logger.js        # Structured JSON logger with secret redaction
 │   │   │   ├── rateLimit.js     # Sliding-window rate limiter
 │   │   │   ├── server.js        # HTTP server, SPA host & REST/SSE route handlers
 │   │   │   └── usage.js         # Token estimator & provider usage normalizer
 │   │   └── test/
-│   │       ├── config.test.js   # Config validation & .env parsing tests
+│   │       ├── config.test.js   # Config & .env parser unit tests
 │   │       ├── context.test.js  # Context truncation & tool-degradation tests
 │   │       ├── dom.test.js      # SPA shell, Clerk auth gate & CSP header tests
 │   │       ├── gateway.test.js  # Model sync & SSE completion persistence tests
 │   │       ├── routing.test.js  # Auto-routing profiles & fallback guard tests
 │   │       ├── security.test.js # RBAC, rate limit, SQLi & Clerk JWT tests
-│   │       ├── smoke-test.mjs   # Live HTTP/SSE smoke test runner
+│   │       ├── smoke-test.mjs   # Zero-dependency live HTTP/SSE smoke test
 │   │       ├── ui.test.js       # Frontend logic, SSE parser & markdown tests
 │   │       └── usage.test.js    # Usage normalization & fallback estimation tests
 │   └── web/
@@ -165,122 +219,122 @@ AInOne/
 │           ├── index.html       # Single-page IDE shell & Clerk auth gate
 │           ├── markdown.js      # HTML-escaped Markdown & code block renderer
 │           ├── store.js         # Client state, theme & recent/favorite model store
-│           ├── styles.css       # Dark/light IDE styling & layout
+│           ├── styles.css       # Dark/light IDE styling & responsive layout
 │           ├── ui-logic.js      # Model filtering, SSE parser & date grouping
 │           └── views.js         # View renderers (Chat, Models, Agents, Usage, Modals)
 ├── migrations/
-│   ├── 001_gateway_foundation.sql  # Users, conversations, messages, models, prefs, usage
-│   ├── 002_milestone_50.sql        # Gateway health tracking & routing profile columns
+│   ├── 001_gateway_foundation.sql  # Core tables (users, conversations, messages, models, prefs, usage)
+│   ├── 002_milestone_50.sql        # Gateway health history & routing profile columns
 │   └── 003_security_hardening.sql  # Audit logs & security hardening schema updates
 ├── infrastructure/
 │   ├── ai-gateways/
-│   │   ├── freellmapi/          # Local-only FreeLLMAPI gateway & Docker setup
-│   │   └── omniroute/           # Primary OmniRoute gateway & Docker setup
+│   │   ├── freellmapi/          # Local-only FreeLLMAPI gateway & Docker config
+│   │   └── omniroute/           # Primary OmniRoute gateway & Docker config
 │   ├── docker/                  # Containerization guides
 │   ├── documentation/           # Infrastructure guides
-│   └── scripts/                 # PowerShell scripts (install, start, stop, health)
+│   └── scripts/                 # PowerShell scripts (install, start, stop, health-check)
 ├── docs/                        # Architecture, security, roadmap & milestone reports
-├── team-modules/                # Role-based flat code modules for 5-member team handoff
+├── team-modules/                # Role-based flat code modules for 5-member collaboration
 ├── data/                        # Runtime SQLite database (ainone.sqlite)
-├── .env.example                 # Environment configuration template
-├── Dockerfile                   # Non-root Node 22 Alpine production image
+├── .env.example                 # Environment variable template
+├── Dockerfile                   # Non-root Node 22 Alpine production container
 └── package.json                 # Scripts (start, dev, test, check)
 ```
 
----
-
-## 🗄 Database & Migrations
-
-AInOne uses Node's built-in `node:sqlite` (`DatabaseSync`) with automatic ordered SQL migrations in `migrations/`:
-
-1. [`001_gateway_foundation.sql`](migrations/001_gateway_foundation.sql) — Core schema (`users`, `conversations`, `messages`, `ai_models`, `user_preferences`, `usage_events`, `schema_migrations`).
-2. [`002_milestone_50.sql`](migrations/002_milestone_50.sql) — Gateway health history (`gateway_health`) and routing profile columns.
-3. [`003_security_hardening.sql`](migrations/003_security_hardening.sql) — Security audit trail (`audit_logs`) and hardened user/RBAC metadata.
+</details>
 
 ---
 
 ## 📡 API Reference
 
-| Method | Endpoint | Auth | Purpose |
+<details>
+<summary><b>Click to expand all 16 REST & SSE endpoints</b></summary>
+
+| Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/health` | Public | Liveness probe, default gateway & gateway list |
 | `GET` | `/api/auth/clerk-config` | Public | Browser-safe Clerk publishable configuration |
-| `GET` | `/api/auth/me` | Required | Active user identity & `authMode` |
-| `POST` | `/api/auth/logout` | Required | Logout / clear session state |
-| `GET` | `/api/gateways` | Required | List configured gateways & latest health |
-| `POST` | `/api/gateways/sync` | Required | Health-check gateways & sync model catalog |
-| `GET` | `/api/models` | Required | Filterable list of synced AI models |
-| `GET` / `PUT` | `/api/preferences` | Required | Read or update gateway & routing preferences |
-| `GET` | `/api/usage` | Required | Aggregated token & request usage analytics |
-| `GET` / `POST` | `/api/conversations` | Required | List or create conversations |
-| `GET` / `PATCH` / `DELETE` | `/api/conversations/:id` | Required | Read, rename/update, or delete a conversation |
-| `GET` / `POST` | `/api/conversations/:id/messages` | Required | Fetch message history or run non-streaming chat |
-| `POST` | `/api/conversations/:id/stream` | Required | Stream real-time SSE chat completion |
-| `GET` | `/api/admin/users` | Admin | List registered users *(RBAC protected)* |
-| `GET` | `/api/admin/audit-logs` | Admin | Inspect security audit logs *(RBAC protected)* |
+| `GET` | `/api/auth/me` | Authenticated | Active user profile & `authMode` |
+| `POST` | `/api/auth/logout` | Authenticated | Clear auth state / logout |
+| `GET` | `/api/gateways` | Authenticated | List configured gateways & latest health |
+| `POST` | `/api/gateways/sync` | Authenticated | Health-check gateways & sync model catalog |
+| `GET` | `/api/models` | Authenticated | Query synced models with filters |
+| `GET` / `PUT` | `/api/preferences` | Authenticated | Read or update gateway & routing preferences |
+| `GET` | `/api/usage` | Authenticated | Aggregated token & request usage analytics |
+| `GET` / `POST` | `/api/conversations` | Authenticated | List or create conversations |
+| `GET` / `PATCH` / `DELETE` | `/api/conversations/:id` | Authenticated | Read, update, or delete a conversation |
+| `GET` / `POST` | `/api/conversations/:id/messages` | Authenticated | Fetch history or run non-streaming completion |
+| `POST` | `/api/conversations/:id/stream` | Authenticated | Stream real-time SSE chat completion |
+| `GET` | `/api/admin/users` | **Admin** | List users *(RBAC protected)* |
+| `GET` | `/api/admin/audit-logs` | **Admin** | Inspect security audit logs *(RBAC protected)* |
+
+</details>
 
 ---
 
 ## ⚙ Environment Configuration
 
-Copy `.env.example` to `.env` before running:
+<details>
+<summary><b>Click to expand all environment variables (from <code>.env.example</code>)</b></summary>
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `PORT` | `8787` | HTTP server listening port |
+| `PORT` | `8787` | HTTP server port |
 | `AINONE_DATA_DIR` | `./data` | Directory storing `ainone.sqlite` |
-| `AINONE_LOCAL_AUTH_TOKEN` | *(required, ≥16 chars)* | Bearer token for local developer authentication |
-| `AINONE_DEV_USER_ID` | `local-developer` | User ID bound to the local developer token |
-| `AINONE_ALLOW_REGISTRATION` | `true` | Enable/disable user registration |
-| `AI_REQUEST_TIMEOUT_MS` | `120000` | Upstream gateway timeout in milliseconds |
-| `AI_MAX_REQUEST_BYTES` | `1048576` | Maximum JSON request body size (1 MB) |
-| `AI_MAX_RETRIES` | `2` | Bounded retry attempts for gateway requests |
+| `AINONE_LOCAL_AUTH_TOKEN` | *(required, ≥16 chars)* | Bearer token for local developer auth |
+| `AINONE_DEV_USER_ID` | `local-developer` | User ID mapped to local developer token |
+| `AINONE_ALLOW_REGISTRATION` | `true` | Enable/disable registration flag |
+| `AI_REQUEST_TIMEOUT_MS` | `120000` | Upstream gateway timeout (ms) |
+| `AI_MAX_REQUEST_BYTES` | `1048576` | Max JSON request payload size (1 MB) |
+| `AI_MAX_RETRIES` | `2` | Bounded retry count for gateway calls |
 | `AI_RATE_LIMIT_RPM` | `120` | Sliding-window requests-per-minute limit |
 | `AI_DEFAULT_GATEWAY` | `omniroute` | Default gateway (`omniroute` or `freellmapi`) |
-| `OMNIROUTE_BASE_URL` | `http://localhost:20128/v1` | Primary OmniRoute OpenAI-compatible endpoint |
+| `OMNIROUTE_BASE_URL` | `http://localhost:20128/v1` | Primary OmniRoute OpenAI-compatible URL |
 | `OMNIROUTE_API_KEY` | *(blank)* | Optional API key for OmniRoute |
-| `OMNIROUTE_ENABLED` | `true` | Toggle OmniRoute adapter |
-| `FREELLMAPI_BASE_URL` | `http://localhost:3001/v1` | Loopback-only experimental gateway endpoint |
+| `OMNIROUTE_ENABLED` | `true` | Enable OmniRoute adapter |
+| `FREELLMAPI_BASE_URL` | `http://localhost:3001/v1` | Loopback-only experimental gateway URL |
 | `FREELLMAPI_API_KEY` | *(blank)* | Optional API key for FreeLLMAPI |
-| `FREELLMAPI_ENABLED` | `false` | Toggle FreeLLMAPI adapter |
+| `FREELLMAPI_ENABLED` | `false` | Enable FreeLLMAPI adapter |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | *(blank)* | Optional Clerk publishable key for browser UI |
 | `CLERK_SECRET_KEY` | *(blank)* | Optional Clerk secret key |
 
+</details>
+
 ---
 
-## ⚡ Quick Start & Deployment
+## ⚡ Quick Start
 
-### Local Development (PowerShell)
+### 1️⃣ Local Development (PowerShell)
 
 ```powershell
-# 1. Create environment file (set AINONE_LOCAL_AUTH_TOKEN to a strong 16+ char secret)
+# Copy template and set AINONE_LOCAL_AUTH_TOKEN (16+ characters)
 Copy-Item .env.example .env
 
-# 2. Run syntax checks & full test suite
+# Run syntax check (16 files) & full test suite (31 tests)
 npm run check
 npm test
 
-# 3. Start AInOne (http://localhost:8787)
+# Launch AInOne server -> http://localhost:8787
 npm start
-
-# Optional: watch mode during development
-npm run dev
 ```
 
-### Local AI Gateways & Live Smoke Test
+> [!TIP]
+> Use `npm run dev` to run `node --watch apps/api/src/server.js` for automatic reloads during backend development.
+
+### 2️⃣ AI Gateways & Live Smoke Verification
 
 ```powershell
-# Start OmniRoute / FreeLLMAPI containers & verify health
+# Start local OmniRoute / FreeLLMAPI containers & check health
 .\infrastructure\scripts\start-ai-infrastructure.ps1
 .\infrastructure\scripts\check-ai-health.ps1
 
-# Run live end-to-end API smoke test against running server
+# Run live end-to-end smoke test against running server
 node apps/api/test/smoke-test.mjs http://localhost:8787
 ```
 
-### Production Container (Docker)
+### 3️⃣ Production Docker Container
 
-Runs as non-root user `node` on `node:22-alpine` with a built-in `/health` check:
+Built on `node:22-alpine`, running as non-root user `node` with a built-in `/health` probe:
 
 ```powershell
 docker build -t ainone .
@@ -289,23 +343,16 @@ docker run --rm -p 8787:8787 --env-file .env ainone
 
 ---
 
-## 🧪 Verification & Test Suite
-
-- **`npm run check`** — Runs `node --check` across all **16** backend and frontend source modules.
-- **`npm test`** — Executes **31 unit & integration tests** via `node --test --test-isolation=none apps/api/test/*.test.js` covering config validation, context truncation, DOM/CSP headers, gateway sync & streaming, auto-routing & fallback guards, RBAC/rate-limiting/SQLi/Clerk RS256 JWT verification, UI logic, and usage normalization.
-- **`node apps/api/test/smoke-test.mjs`** — Standalone zero-dependency smoke test against a live server.
-
----
-
 ## 📚 Documentation Index
 
-| Document | Focus |
+| Guide | Scope |
 | :--- | :--- |
-| [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | Environment setup, gateway startup & testing |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design, adapter pattern & data flow |
-| [docs/Database.md](docs/Database.md) | SQLite schema, tables & migration details |
-| [docs/Security.md](docs/Security.md) & [docs/SecurityAudit.md](docs/SecurityAudit.md) | Clerk JWKS, RBAC, rate limiting & security audit |
-| [docs/ErrorHandling.md](docs/ErrorHandling.md) | Normalized `AppError` / `GatewayError` contract |
-| [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) | Codebase audit & technical inventory |
-| [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) | Development phases & upcoming milestones |
-| [docs/MILESTONE_30_REPORT.md](docs/MILESTONE_30_REPORT.md) & [docs/MILESTONE_50_REPORT.md](docs/MILESTONE_50_REPORT.md) | 30% and 50% milestone engineering reports |
+| [GETTING_STARTED.md](docs/GETTING_STARTED.md) | Environment setup, Docker gateway startup & testing |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design, adapter pattern & data flow |
+| [Database.md](docs/Database.md) | SQLite schema, tables & ordered migrations |
+| [Security.md](docs/Security.md) & [SecurityAudit.md](docs/SecurityAudit.md) | Clerk JWKS, RBAC, rate limiting & security audit |
+| [ErrorHandling.md](docs/ErrorHandling.md) | Normalized `AppError` / `GatewayError` contract |
+| [PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) | Codebase audit & technical inventory |
+| [IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) | Development phases & upcoming milestones |
+| [MILESTONE_30_REPORT.md](docs/MILESTONE_30_REPORT.md) & [MILESTONE_50_REPORT.md](docs/MILESTONE_50_REPORT.md) | 30% and 50% milestone engineering reports |
+
